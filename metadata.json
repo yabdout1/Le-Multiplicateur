@@ -1,0 +1,6 @@
+{
+  "name": "Le Multiplicateur",
+  "description": "Application pédagogique moderne en français pour apprendre, visualiser et maîtriser les tables de multiplication avec modes apprentissage visuel, entraînement, quiz, défi chronométré et suivi local des progrès.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

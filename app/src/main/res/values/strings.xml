@@ -1,0 +1,17 @@
+<resources>
+    <string name="app_name">Le Multiplicateur</string>
+    <string name="nav_accueil">Accueil</string>
+    <string name="nav_tables">Tables</string>
+    <string name="nav_apprendre">Apprendre</string>
+    <string name="nav_entrainer">S\'entraîner</string>
+    <string name="nav_defi">Défi</string>
+    <string name="nav_quiz">Quiz</string>
+    <string name="nav_progres">Progrès</string>
+    <string name="nav_parametres">Paramètres</string>
+    <string name="home_subtitle">Apprends, visualise et maîtrise les tables de multiplication en t\'amusant.</string>
+    <string name="cta_start_learning">Commencer à apprendre</string>
+    <string name="cta_test_knowledge">Tester mes connaissances</string>
+    <string name="cta_view_progress">Voir mes progrès</string>
+    <string name="cd_open_menu">Ouvrir le menu de navigation</string>
+    <string name="cd_hero_banner">Illustration pédagogique Le Multiplicateur</string>
+</resources>
