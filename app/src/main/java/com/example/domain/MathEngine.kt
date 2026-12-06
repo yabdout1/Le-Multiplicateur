@@ -1,6 +1,7 @@
 package com.example.domain
 
 import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlin.random.Random
 
 data class MultiplicationQuestion(
@@ -109,23 +110,27 @@ object MathEngine {
         var ruleLabel = "Table de $chosenA"
 
         if (includeSpecialRules && random.nextInt(100) < 35) {
-            when (random.nextInt(3)) {
-                0 -> {
-                    chosenA = random.nextInt(1, 21)
-                    chosenB = listOf(10, 100, 1000)[random.nextInt(3)]
-                    ruleLabel = "Multiplication par ${formatFrenchNumber(chosenB)}"
+            var attempts = 0
+            do {
+                when (random.nextInt(3)) {
+                    0 -> {
+                        chosenA = random.nextInt(1, 21)
+                        chosenB = listOf(10, 100, 1000)[random.nextInt(3)]
+                        ruleLabel = "Multiplication par ${formatFrenchNumber(chosenB)}"
+                    }
+                    1 -> {
+                        chosenA = random.nextInt(1, 21)
+                        chosenB = 0
+                        ruleLabel = "Multiplication par 0"
+                    }
+                    else -> {
+                        chosenA = random.nextInt(1, 21)
+                        chosenB = 1
+                        ruleLabel = "Multiplication par 1"
+                    }
                 }
-                1 -> {
-                    chosenA = random.nextInt(1, 21)
-                    chosenB = 0
-                    ruleLabel = "Multiplication par 0"
-                }
-                else -> {
-                    chosenA = random.nextInt(1, 21)
-                    chosenB = 1
-                    ruleLabel = "Multiplication par 1"
-                }
-            }
+                attempts++
+            } while (previousPair != null && (chosenA to chosenB) == previousPair && attempts < 10)
         } else {
             var attempts = 0
             while (previousPair != null && (chosenA to chosenB) == previousPair && attempts < 10) {
@@ -191,18 +196,31 @@ object MathEngine {
         val correct = a * b
         val candidates = linkedSetOf<Int>()
 
-        if (b in setOf(10, 100, 1000)) {
-            candidates.add(a * (b / 10).coerceAtLeast(1))
-            candidates.add(a * b * 10)
-            candidates.add((a + 1) * b)
-            candidates.add((a - 1).coerceAtLeast(0) * b)
-            candidates.add(correct + b / 10)
+        if (b in setOf(100, 1000) || a in setOf(100, 1000)) {
+            val power = if (b in setOf(100, 1000)) b else a
+            val base = if (b in setOf(100, 1000)) a else b
+            candidates.add(base * (power / 10))
+            candidates.add(base * power * 10)
+            candidates.add((base + 1) * power)
+            candidates.add((base - 1).coerceAtLeast(0) * power)
+            candidates.add(correct + power / 10)
         } else if (correct == 0) {
             candidates.add(a.coerceAtLeast(1))
             candidates.add(b.coerceAtLeast(1))
             candidates.add(a + b + 1)
             candidates.add(1)
             candidates.add(2)
+        } else if (b == 10 || a == 10) {
+            val base = if (b == 10) a else b
+            val pool = listOf(
+                (base + 1) * 10,
+                (base - 1).coerceAtLeast(0) * 10,
+                base * 10 + base,
+                (base * 10 - base).coerceAtLeast(1),
+                base * 10 + 1,
+                base * 100
+            ).filter { it >= 0 && it != correct }
+            candidates.addAll(pool.shuffled(random))
         } else {
             val rawPool = listOf(
                 a * (b + 1),
@@ -350,14 +368,25 @@ object MathEngine {
             else -> {
                 val tens = (b / 10) * 10
                 val units = b % 10
-                val part1 = a * tens
-                val part2 = a * units
-                MultiplicationExplanation(
-                    equation = eq,
-                    repeatedAddition = "$a × $b = ($a × $tens) + ($a × $units) = ${formatFrenchNumber(part1)} + ${formatFrenchNumber(part2)} = ${formatFrenchNumber(result)}",
-                    ruleTitle = "Distributivité",
-                    ruleDetail = "On décompose $b en $tens + $units pour calculer plus facilement."
-                )
+                if (units == 0) {
+                    val factorOfTen = b / 10
+                    val step1 = a * factorOfTen
+                    MultiplicationExplanation(
+                        equation = eq,
+                        repeatedAddition = "$a × $b = ($a × $factorOfTen) × 10 = ${formatFrenchNumber(step1)} × 10 = ${formatFrenchNumber(result)}",
+                        ruleTitle = "Associativité & ×10",
+                        ruleDetail = "On calcule d'abord $a × $factorOfTen = ${formatFrenchNumber(step1)}, puis on multiplie par 10."
+                    )
+                } else {
+                    val part1 = a * tens
+                    val part2 = a * units
+                    MultiplicationExplanation(
+                        equation = eq,
+                        repeatedAddition = "$a × $b = ($a × $tens) + ($a × $units) = ${formatFrenchNumber(part1)} + ${formatFrenchNumber(part2)} = ${formatFrenchNumber(result)}",
+                        ruleTitle = "Distributivité",
+                        ruleDetail = "On décompose $b en $tens + $units pour calculer plus facilement."
+                    )
+                }
             }
         }
     }
@@ -393,11 +422,30 @@ object MathEngine {
         )
     }
 
+    fun calculateAccuracyPercent(correct: Int, total: Int): Int {
+        if (total <= 0) return 0
+        return ((correct.coerceIn(0, total) * 100f) / total.toFloat()).roundToInt()
+    }
+
     fun calculateStarsForAccuracy(accuracyPercent: Int): Int = when {
         accuracyPercent >= 90 -> 3
         accuracyPercent >= 75 -> 2
         accuracyPercent >= 50 -> 1
         else -> 0
+    }
+
+    fun calculateStarsForChallenge(correctCount: Int): Int = when {
+        correctCount >= 20 -> 3
+        correctCount >= 10 -> 2
+        correctCount >= 5 -> 1
+        else -> 0
+    }
+
+    fun formatDuration(seconds: Int): String {
+        val safe = seconds.coerceAtLeast(0)
+        val min = safe / 60
+        val sec = safe % 60
+        return "%02d:%02d".format(min, sec)
     }
 
     fun encouragingMessage(accuracyPercent: Int, isNewRecord: Boolean = false): String = when {

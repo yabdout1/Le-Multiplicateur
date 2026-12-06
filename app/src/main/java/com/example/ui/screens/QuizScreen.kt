@@ -55,7 +55,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -64,6 +63,7 @@ import androidx.compose.ui.unit.sp
 import com.example.domain.MathEngine
 import com.example.domain.MultiplicationQuestion
 import com.example.ui.components.AutoAnimatedErrorAddition
+import com.example.ui.components.MultipleChoiceOptionsGrid
 import com.example.ui.components.RepeatQuestionBar
 import com.example.ui.components.SectionBannerTitle
 import com.example.ui.components.StarRatingRow
@@ -112,6 +112,7 @@ fun QuizScreen(
     var mistakes by remember { mutableStateOf<List<QuizMistake>>(emptyList()) }
     var elapsedSeconds by remember { mutableIntStateOf(0) }
     var isNewRecord by remember { mutableStateOf(false) }
+    var sessionCommitted by remember { mutableStateOf(false) }
 
     val rangeLabels = listOf("Tables 1 à 10", "Tables 1 à 12", "Tables 1 à 20")
     val rangeMax = when (rangeIndex) {
@@ -129,18 +130,24 @@ fun QuizScreen(
         }
     }
 
-    fun finishQuiz() {
-        phase = QuizPhase.SUMMARY
+    fun commitQuizCompletionIfNeeded(finalCorrectCount: Int, finalBestStreak: Int) {
+        if (sessionCommitted || questions.isEmpty()) return
+        sessionCommitted = true
         val total = questions.size
-        val wrong = total - correctCount
+        val wrong = total - finalCorrectCount
         onQuizCompleted(
             total,
-            correctCount,
+            finalCorrectCount,
             wrong,
             elapsedSeconds,
             rangeLabels[rangeIndex],
-            bestStreak
+            finalBestStreak
         ) { record -> isNewRecord = record }
+    }
+
+    fun finishQuiz() {
+        commitQuizCompletionIfNeeded(correctCount, bestStreak)
+        phase = QuizPhase.SUMMARY
     }
 
     fun advanceOrFinish() {
@@ -176,6 +183,7 @@ fun QuizScreen(
         mistakes = emptyList()
         elapsedSeconds = 0
         isNewRecord = false
+        sessionCommitted = false
         phase = QuizPhase.PLAYING
     }
 
@@ -322,7 +330,7 @@ fun QuizScreen(
                                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
                                             ) {
                                                 Icon(Icons.Filled.Timer, contentDescription = "Temps", tint = BrandBlue, modifier = Modifier.size(16.dp))
-                                                Text(formatDurationMMSS(elapsedSeconds), style = MaterialTheme.typography.labelLarge)
+                                                Text(MathEngine.formatDuration(elapsedSeconds), style = MaterialTheme.typography.labelLarge)
                                             }
                                         }
                                     }
@@ -388,65 +396,35 @@ fun QuizScreen(
                         }
 
                         item {
-                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                q.options.chunked(2).forEach { rowOptions ->
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                    ) {
-                                        rowOptions.forEach { option ->
-                                            val chosen = selectedOption
-                                            val bgColor = when {
-                                                chosen == null -> MaterialTheme.colorScheme.surface
-                                                option == q.answer -> BrandGreen
-                                                option == chosen && chosen != q.answer -> BrandSoftRed
-                                                else -> MaterialTheme.colorScheme.surfaceVariant
-                                            }
-                                            val fgColor = when {
-                                                chosen == null -> MaterialTheme.colorScheme.onSurface
-                                                option == q.answer || option == chosen -> Color.White
-                                                else -> MaterialTheme.colorScheme.onSurfaceVariant
-                                            }
-                                            Button(
-                                                onClick = {
-                                                    if (selectedOption == null) {
-                                                        selectedOption = option
-                                                        val isCorrect = option == q.answer
-                                                        if (isCorrect) {
-                                                            correctCount += 1
-                                                            streak += 1
-                                                            if (streak > bestStreak) bestStreak = streak
-                                                        } else {
-                                                            streak = 0
-                                                            mistakes = mistakes + QuizMistake(q, option)
-                                                        }
-                                                        onAnswerRecorded(q.a, q.b, isCorrect, streak)
-                                                    }
-                                                },
-                                                enabled = selectedOption == null,
-                                                shape = RoundedCornerShape(18.dp),
-                                                colors = ButtonDefaults.buttonColors(
-                                                    containerColor = bgColor,
-                                                    contentColor = fgColor,
-                                                    disabledContainerColor = bgColor,
-                                                    disabledContentColor = fgColor
-                                                ),
-                                                border = if (selectedOption == null) BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline) else null,
-                                                modifier = Modifier
-                                                    .weight(1f)
-                                                    .height(64.dp)
-                                                    .testTag("quiz_option_$option")
-                                            ) {
-                                                Text(
-                                                    text = MathEngine.formatFrenchNumber(option),
-                                                    style = MaterialTheme.typography.headlineSmall,
-                                                    fontWeight = FontWeight.Bold
-                                                )
-                                            }
+                            MultipleChoiceOptionsGrid(
+                                options = q.options,
+                                correctAnswer = q.answer,
+                                selectedAnswer = selectedOption,
+                                onSelect = { option ->
+                                    if (selectedOption == null) {
+                                        selectedOption = option
+                                        val isCorrect = option == q.answer
+                                        val nextCorrect = if (isCorrect) correctCount + 1 else correctCount
+                                        val nextStreak = if (isCorrect) streak + 1 else 0
+                                        val nextBestStreak = maxOf(bestStreak, nextStreak)
+                                        if (isCorrect) {
+                                            correctCount = nextCorrect
+                                            streak = nextStreak
+                                            bestStreak = nextBestStreak
+                                        } else {
+                                            streak = 0
+                                            mistakes = mistakes + QuizMistake(q, option)
+                                        }
+                                        onAnswerRecorded(q.a, q.b, isCorrect, nextStreak)
+                                        // Commit immediately on final question so navigating away during the transition never loses results
+                                        if (currentIndex + 1 >= questions.size) {
+                                            commitQuizCompletionIfNeeded(nextCorrect, nextBestStreak)
                                         }
                                     }
-                                }
-                            }
+                                },
+                                testTagPrefix = "quiz_option",
+                                buttonHeight = 64.dp
+                            )
                         }
 
                         if (selectedOption != null && selectedOption != q.answer) {
@@ -497,12 +475,25 @@ fun QuizScreen(
                                 }
                             }
                         }
+
+                        item {
+                            OutlinedButton(
+                                onClick = { phase = QuizPhase.SETUP },
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(48.dp)
+                                    .testTag("btn_quiz_quit")
+                            ) {
+                                Text("Quitter le quiz")
+                            }
+                        }
                     }
                 }
 
                 QuizPhase.SUMMARY -> {
                     val total = questions.size.coerceAtLeast(1)
-                    val accuracy = (correctCount * 100) / total
+                    val accuracy = MathEngine.calculateAccuracyPercent(correctCount, total)
                     val stars = MathEngine.calculateStarsForAccuracy(accuracy)
 
                     item {

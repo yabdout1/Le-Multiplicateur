@@ -22,6 +22,8 @@ import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.StarBorder
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -37,9 +39,13 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.domain.BadgeInfo
+import com.example.domain.MathEngine
 import com.example.ui.theme.BrandGold
+import com.example.ui.theme.BrandGreen
+import com.example.ui.theme.BrandSoftRed
 
 @Composable
 fun StatMiniCard(
@@ -268,6 +274,65 @@ fun SectionBannerTitle(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+        }
+    }
+}
+
+@Composable
+fun MultipleChoiceOptionsGrid(
+    options: List<Int>,
+    correctAnswer: Int,
+    selectedAnswer: Int?,
+    onSelect: (Int) -> Unit,
+    testTagPrefix: String,
+    buttonHeight: Dp = 64.dp,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        options.chunked(2).forEach { rowOptions ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                rowOptions.forEach { option ->
+                    val bgColor = when {
+                        selectedAnswer == null -> MaterialTheme.colorScheme.surface
+                        option == correctAnswer -> BrandGreen
+                        option == selectedAnswer -> BrandSoftRed
+                        else -> MaterialTheme.colorScheme.surfaceVariant
+                    }
+                    val fgColor = when {
+                        selectedAnswer == null -> MaterialTheme.colorScheme.onSurface
+                        option == correctAnswer || option == selectedAnswer -> Color.White
+                        else -> MaterialTheme.colorScheme.onSurfaceVariant
+                    }
+                    Button(
+                        onClick = { onSelect(option) },
+                        enabled = selectedAnswer == null,
+                        shape = RoundedCornerShape(18.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = bgColor,
+                            contentColor = fgColor,
+                            disabledContainerColor = bgColor,
+                            disabledContentColor = fgColor
+                        ),
+                        border = if (selectedAnswer == null) BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline) else null,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(buttonHeight)
+                            .testTag("${testTagPrefix}_$option")
+                    ) {
+                        Text(
+                            text = MathEngine.formatFrenchNumber(option),
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            }
         }
     }
 }

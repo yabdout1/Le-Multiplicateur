@@ -57,7 +57,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -68,6 +67,7 @@ import com.example.domain.MathEngine
 import com.example.domain.MultiplicationExplanation
 import com.example.domain.MultiplicationQuestion
 import com.example.ui.components.AutoAnimatedErrorAddition
+import com.example.ui.components.MultipleChoiceOptionsGrid
 import com.example.ui.components.NumericKeypad
 import com.example.ui.components.RepeatQuestionBar
 import com.example.ui.components.SectionBannerTitle
@@ -76,6 +76,7 @@ import com.example.ui.theme.BrandBlue
 import com.example.ui.theme.BrandGreen
 import com.example.ui.theme.BrandOrange
 import com.example.ui.theme.BrandSoftRed
+import com.example.viewmodel.PracticeLaunchRequest
 import kotlinx.coroutines.delay
 
 private data class PracticeFeedback(
@@ -88,9 +89,9 @@ private data class PracticeFeedback(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PracticeScreen(
-    presetTables: Set<Int>,
+    launchRequest: PracticeLaunchRequest?,
+    onConsumeLaunchRequest: (Int) -> Unit,
     missedFacts: List<MissedFactEntity>,
-    smartReviewLaunchCounter: Int,
     timerEnabled: Boolean,
     onRepeatQuestion: (Int, Int) -> Unit,
     onAnswerRecorded: (factorA: Int, factorB: Int, isCorrect: Boolean, streak: Int) -> Unit,
@@ -99,9 +100,9 @@ fun PracticeScreen(
     onVisualizePair: (Int, Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var selectedTables by remember(presetTables) { mutableStateOf(presetTables) }
+    var selectedTables by remember { mutableStateOf(setOf(2, 3, 4, 5)) }
     var smartReviewMode by remember { mutableStateOf(false) }
-    var extendTo20 by remember { mutableStateOf(presetTables.any { it > 12 }) }
+    var extendTo20 by remember { mutableStateOf(false) }
     var includeSpecialRules by remember { mutableStateOf(false) }
     var manualInputMode by remember { mutableStateOf(false) }
     var isStarted by remember { mutableStateOf(false) }
@@ -120,18 +121,22 @@ fun PracticeScreen(
         missedFacts.map { it.factorA to it.factorB }
     }
 
-    fun nextQuestion(forceSmartReview: Boolean = smartReviewMode) {
+    fun nextQuestion(
+        forceSmartReview: Boolean = smartReviewMode,
+        tablesOverride: Set<Int> = selectedTables,
+        maxMultiplierOverride: Int = maxTable
+    ) {
         val prev = currentQuestion?.let { it.a to it.b }
         currentQuestion = if (forceSmartReview) {
             MathEngine.generateSmartReviewQuestion(
                 prioritizedPairs = prioritizedPairs,
-                fallbackTables = selectedTables.ifEmpty { (2..12).toSet() },
+                fallbackTables = tablesOverride.ifEmpty { (2..12).toSet() },
                 previousPair = prev
             )
         } else {
             MathEngine.generateQuestion(
-                selectedTables = selectedTables,
-                maxMultiplier = maxTable,
+                selectedTables = tablesOverride,
+                maxMultiplier = maxMultiplierOverride,
                 includeSpecialRules = includeSpecialRules,
                 previousPair = prev
             )
@@ -140,9 +145,10 @@ fun PracticeScreen(
         feedback = null
     }
 
-    // Automatically activate Smart Review when launched from Home or Progress shortcut
-    LaunchedEffect(smartReviewLaunchCounter) {
-        if (smartReviewLaunchCounter > 0) {
+    // Consume one-shot launch requests from Home, Tables, or Progress without hijacking later visits
+    LaunchedEffect(launchRequest?.id) {
+        val req = launchRequest ?: return@LaunchedEffect
+        if (req.startSmartReview) {
             smartReviewMode = true
             correctCount = 0
             wrongCount = 0
@@ -151,7 +157,15 @@ fun PracticeScreen(
             elapsedSeconds = 0
             isStarted = true
             nextQuestion(forceSmartReview = true)
+        } else if (!req.tables.isNullOrEmpty()) {
+            smartReviewMode = false
+            selectedTables = req.tables
+            extendTo20 = req.tables.any { it > 12 }
+            isStarted = false
+            feedback = null
+            typedInput = ""
         }
+        onConsumeLaunchRequest(req.id)
     }
 
     LaunchedEffect(isStarted, timerEnabled) {
@@ -487,7 +501,7 @@ fun PracticeScreen(
                                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
                                     Icon(Icons.Filled.Timer, contentDescription = "Temps", tint = BrandBlue, modifier = Modifier.size(18.dp))
-                                    Text(formatDurationMMSS(elapsedSeconds), style = MaterialTheme.typography.titleSmall)
+                                    Text(MathEngine.formatDuration(elapsedSeconds), style = MaterialTheme.typography.titleSmall)
                                 }
                             }
                         }
@@ -567,51 +581,14 @@ fun PracticeScreen(
 
                     item {
                         if (!manualInputMode) {
-                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                question.options.chunked(2).forEach { rowOptions ->
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                    ) {
-                                        rowOptions.forEach { option ->
-                                            val fb = feedback
-                                            val bgColor = when {
-                                                fb == null -> MaterialTheme.colorScheme.surface
-                                                option == question.answer -> BrandGreen
-                                                option == fb.chosenAnswer && !fb.isCorrect -> BrandSoftRed
-                                                else -> MaterialTheme.colorScheme.surfaceVariant
-                                            }
-                                            val fgColor = when {
-                                                fb == null -> MaterialTheme.colorScheme.onSurface
-                                                option == question.answer || (option == fb.chosenAnswer && !fb.isCorrect) -> Color.White
-                                                else -> MaterialTheme.colorScheme.onSurfaceVariant
-                                            }
-                                            Button(
-                                                onClick = { evaluate(option) },
-                                                enabled = fb == null,
-                                                shape = RoundedCornerShape(18.dp),
-                                                colors = ButtonDefaults.buttonColors(
-                                                    containerColor = bgColor,
-                                                    contentColor = fgColor,
-                                                    disabledContainerColor = bgColor,
-                                                    disabledContentColor = fgColor
-                                                ),
-                                                border = if (fb == null) BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline) else null,
-                                                modifier = Modifier
-                                                    .weight(1f)
-                                                    .height(62.dp)
-                                                    .testTag("practice_option_$option")
-                                            ) {
-                                                Text(
-                                                    text = MathEngine.formatFrenchNumber(option),
-                                                    style = MaterialTheme.typography.headlineSmall,
-                                                    fontWeight = FontWeight.Bold
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                            }
+                            MultipleChoiceOptionsGrid(
+                                options = question.options,
+                                correctAnswer = question.answer,
+                                selectedAnswer = feedback?.chosenAnswer,
+                                onSelect = { evaluate(it) },
+                                testTagPrefix = "practice_option",
+                                buttonHeight = 62.dp
+                            )
                         } else {
                             NumericKeypad(
                                 onDigit = { d ->
@@ -784,11 +761,4 @@ fun PracticeScreen(
             item { Spacer(modifier = Modifier.height(12.dp)) }
         }
     }
-}
-
-fun formatDurationMMSS(seconds: Int): String {
-    val safe = seconds.coerceAtLeast(0)
-    val min = safe / 60
-    val sec = safe % 60
-    return "%02d:%02d".format(min, sec)
 }

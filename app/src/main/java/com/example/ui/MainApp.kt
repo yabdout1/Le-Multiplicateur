@@ -78,6 +78,7 @@ import com.example.ui.screens.TablesScreen
 import com.example.ui.theme.BrandGold
 import com.example.ui.theme.LeMultiplicateurTheme
 import com.example.viewmodel.AppViewModel
+import com.example.viewmodel.PracticeLaunchRequest
 import kotlinx.coroutines.launch
 
 enum class AppDestination(
@@ -105,8 +106,7 @@ fun LeMultiplicateurApp(
     val progress by viewModel.progressSummary.collectAsStateWithLifecycle()
     val confettiKey by viewModel.confettiTrigger.collectAsStateWithLifecycle()
     val visualPair by viewModel.visualPair.collectAsStateWithLifecycle()
-    val practicePresetTables by viewModel.practicePresetTables.collectAsStateWithLifecycle()
-    val smartReviewLaunchCounter by viewModel.smartReviewLaunchCounter.collectAsStateWithLifecycle()
+    val practiceLaunchRequest by viewModel.practiceLaunchRequest.collectAsStateWithLifecycle()
 
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -177,8 +177,7 @@ fun LeMultiplicateurApp(
                                 settings = settings,
                                 progress = progress,
                                 visualPair = visualPair,
-                                practicePresetTables = practicePresetTables,
-                                smartReviewLaunchCounter = smartReviewLaunchCounter,
+                                practiceLaunchRequest = practiceLaunchRequest,
                                 onNavigate = ::navigateTo,
                                 onStartSmartReview = ::openSmartReview,
                                 modifier = Modifier.padding(innerPadding)
@@ -286,8 +285,7 @@ fun LeMultiplicateurApp(
                                 settings = settings,
                                 progress = progress,
                                 visualPair = visualPair,
-                                practicePresetTables = practicePresetTables,
-                                smartReviewLaunchCounter = smartReviewLaunchCounter,
+                                practiceLaunchRequest = practiceLaunchRequest,
                                 onNavigate = ::navigateTo,
                                 onStartSmartReview = ::openSmartReview,
                                 modifier = Modifier.padding(innerPadding)
@@ -398,8 +396,7 @@ private fun AppNavHost(
     settings: com.example.data.local.UserSettings,
     progress: ProgressSummary,
     visualPair: Pair<Int, Int>,
-    practicePresetTables: Set<Int>,
-    smartReviewLaunchCounter: Int,
+    practiceLaunchRequest: PracticeLaunchRequest?,
     onNavigate: (String) -> Unit,
     onStartSmartReview: () -> Unit,
     modifier: Modifier = Modifier
@@ -424,7 +421,7 @@ private fun AppNavHost(
                     onNavigate(AppDestination.APPRENDRE.route)
                 },
                 onPracticeTable = { table ->
-                    viewModel.setPracticePresetTables(setOf(table))
+                    viewModel.requestPracticeForTables(setOf(table))
                     onNavigate(AppDestination.ENTRAINER.route)
                 }
             )
@@ -440,9 +437,9 @@ private fun AppNavHost(
 
         composable(AppDestination.ENTRAINER.route) {
             PracticeScreen(
-                presetTables = practicePresetTables,
+                launchRequest = practiceLaunchRequest,
+                onConsumeLaunchRequest = { viewModel.consumePracticeLaunchRequest(it) },
                 missedFacts = progress.missedFacts,
-                smartReviewLaunchCounter = smartReviewLaunchCounter,
                 timerEnabled = settings.timerEnabled,
                 onRepeatQuestion = { a, b -> viewModel.speakQuestion(a, b) },
                 onAnswerRecorded = { factorA, factorB, isCorrect, streak ->
@@ -450,7 +447,7 @@ private fun AppNavHost(
                 },
                 onStreakMilestone = { viewModel.triggerCelebration() },
                 onSaveSession = { score, total, correct, wrong, durationSec, tablesLabel, bestStreak ->
-                    val accuracy = if (total == 0) 0 else (correct * 100) / total
+                    val accuracy = MathEngine.calculateAccuracyPercent(correct, total)
                     viewModel.recordSession(
                         mode = "ENTRAINEMENT",
                         score = score,
@@ -482,7 +479,7 @@ private fun AppNavHost(
                     viewModel.recordAnswer(factorA, factorB, isCorrect, streak)
                 },
                 onQuizCompleted = { total, correct, wrong, durationSec, tablesLabel, bestStreak, onRecord ->
-                    val accuracy = if (total == 0) 0 else (correct * 100) / total
+                    val accuracy = MathEngine.calculateAccuracyPercent(correct, total)
                     val stars = MathEngine.calculateStarsForAccuracy(accuracy)
                     val bonus = correct * 5 + if (wrong == 0) 40 else 0
                     viewModel.recordSession(
@@ -517,12 +514,7 @@ private fun AppNavHost(
                 },
                 onChallengeCompleted = { catKey, catLabel, durationSec, correct, wrong, tablesLabel, bestStreak, onRecord ->
                     val total = correct + wrong
-                    val stars = when {
-                        correct >= 20 -> 3
-                        correct >= 10 -> 2
-                        correct >= 5 -> 1
-                        else -> 0
-                    }
+                    val stars = MathEngine.calculateStarsForChallenge(correct)
                     viewModel.recordSession(
                         mode = "DEFI",
                         score = correct,
@@ -546,7 +538,7 @@ private fun AppNavHost(
             ProgressScreen(
                 progress = progress,
                 onPracticeTable = { table ->
-                    viewModel.setPracticePresetTables(setOf(table))
+                    viewModel.requestPracticeForTables(setOf(table))
                     onNavigate(AppDestination.ENTRAINER.route)
                 },
                 onStartSmartReview = onStartSmartReview

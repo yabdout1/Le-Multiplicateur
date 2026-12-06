@@ -72,4 +72,50 @@ class MathEngineUnitTest {
         assertEquals("Combien font 7 fois 8 ?", MathEngine.spokenQuestionPrompt(7, 8))
         assertEquals("Combien font 12 fois 1\u00A0000 ?", MathEngine.spokenQuestionPrompt(12, 1000))
     }
+
+    @Test
+    fun multiplyByTwentyExplanationUsesAssociativityInsteadOfZeroSum() {
+        val exp = MathEngine.buildErrorExplanation(15, 20)
+        assertEquals("15 × 20 = 300", exp.equation)
+        assertEquals("15 × 20 = (15 × 2) × 10 = 30 × 10 = 300", exp.repeatedAddition)
+        assertTrue(!exp.repeatedAddition.contains("× 0"))
+
+        val exp14 = MathEngine.buildErrorExplanation(15, 14)
+        assertEquals("15 × 14 = (15 × 10) + (15 × 4) = 150 + 60 = 210", exp14.repeatedAddition)
+    }
+
+    @Test
+    fun specialRulesAvoidImmediateConsecutiveDuplicates() {
+        val rng = Random(1234)
+        var prev: Pair<Int, Int>? = null
+        repeat(100) {
+            val q = MathEngine.generateQuestion(
+                selectedTables = (1..12).toSet(),
+                maxMultiplier = 12,
+                includeSpecialRules = true,
+                previousPair = prev,
+                random = rng
+            )
+            assertTrue("Immediate duplicate detected: $prev", (q.a to q.b) != prev)
+            assertEquals(q.a * q.b, q.answer)
+            assertTrue(q.options.contains(q.answer))
+            prev = q.a to q.b
+        }
+    }
+
+    @Test
+    fun accuracyStarsAndDurationHelpersAreConsistent() {
+        assertEquals(0, MathEngine.calculateAccuracyPercent(0, 0))
+        assertEquals(67, MathEngine.calculateAccuracyPercent(2, 3))
+        assertEquals(100, MathEngine.calculateAccuracyPercent(10, 10))
+
+        assertEquals(0, MathEngine.calculateStarsForChallenge(4))
+        assertEquals(1, MathEngine.calculateStarsForChallenge(5))
+        assertEquals(2, MathEngine.calculateStarsForChallenge(10))
+        assertEquals(3, MathEngine.calculateStarsForChallenge(20))
+
+        assertEquals("00:00", MathEngine.formatDuration(-5))
+        assertEquals("00:45", MathEngine.formatDuration(45))
+        assertEquals("02:05", MathEngine.formatDuration(125))
+    }
 }

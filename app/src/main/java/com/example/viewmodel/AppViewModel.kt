@@ -18,6 +18,12 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
+data class PracticeLaunchRequest(
+    val id: Int,
+    val tables: Set<Int>? = null,
+    val startSmartReview: Boolean = false
+)
+
 class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     private val database = AppDatabase.getInstance(application)
@@ -43,24 +49,36 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val _visualPair = MutableStateFlow(3 to 4)
     val visualPair: StateFlow<Pair<Int, Int>> = _visualPair.asStateFlow()
 
-    private val _practicePresetTables = MutableStateFlow<Set<Int>>(setOf(2, 3, 4, 5))
-    val practicePresetTables: StateFlow<Set<Int>> = _practicePresetTables.asStateFlow()
-
-    private val _smartReviewLaunchCounter = MutableStateFlow(0)
-    val smartReviewLaunchCounter: StateFlow<Int> = _smartReviewLaunchCounter.asStateFlow()
+    private var nextLaunchRequestId = 1
+    private val _practiceLaunchRequest = MutableStateFlow<PracticeLaunchRequest?>(null)
+    val practiceLaunchRequest: StateFlow<PracticeLaunchRequest?> = _practiceLaunchRequest.asStateFlow()
 
     fun setVisualPair(a: Int, b: Int) {
         _visualPair.value = a.coerceIn(0, 12) to b.coerceIn(0, 12)
     }
 
-    fun setPracticePresetTables(tables: Set<Int>) {
+    fun requestPracticeForTables(tables: Set<Int>) {
         if (tables.isNotEmpty()) {
-            _practicePresetTables.value = tables
+            _practiceLaunchRequest.value = PracticeLaunchRequest(
+                id = nextLaunchRequestId++,
+                tables = tables,
+                startSmartReview = false
+            )
         }
     }
 
     fun requestSmartReviewLaunch() {
-        _smartReviewLaunchCounter.value += 1
+        _practiceLaunchRequest.value = PracticeLaunchRequest(
+            id = nextLaunchRequestId++,
+            tables = null,
+            startSmartReview = true
+        )
+    }
+
+    fun consumePracticeLaunchRequest(requestId: Int) {
+        if (_practiceLaunchRequest.value?.id == requestId) {
+            _practiceLaunchRequest.value = null
+        }
     }
 
     fun triggerCelebration() {
@@ -131,7 +149,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 starsEarned = starsEarned,
                 bestStreak = bestStreak
             )
-            val accuracy = if (totalQuestions == 0) 0 else (correctCount * 100) / totalQuestions
+            val accuracy = MathEngine.calculateAccuracyPercent(correctCount, totalQuestions)
             if (isNewRecord || accuracy >= 75 || (mode == "DEFI" && score >= 10)) {
                 triggerCelebration()
             }

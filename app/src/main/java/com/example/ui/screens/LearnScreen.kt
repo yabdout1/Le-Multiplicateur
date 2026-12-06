@@ -89,16 +89,24 @@ fun LearnScreen(
     var itemsPerGroup by remember(initialA, initialB) { mutableIntStateOf(initialB.coerceIn(0, 12)) }
     var animationRunId by remember { mutableIntStateOf(1) }
     var visibleGroupsCount by remember { mutableIntStateOf(0) }
+    val exploredPairs = remember { mutableSetOf<Pair<Int, Int>>() }
 
-    LaunchedEffect(groups, itemsPerGroup, animationRunId, selectedTab) {
+    val effectiveGroups = if (selectedTab == 1) groups.coerceIn(1, 12) else groups
+    val effectiveItems = if (selectedTab == 1) itemsPerGroup.coerceIn(1, 12) else itemsPerGroup
+
+    LaunchedEffect(effectiveGroups, effectiveItems, animationRunId, selectedTab) {
+        if (selectedTab == 2) return@LaunchedEffect
         visibleGroupsCount = 0
-        if (groups > 0) {
-            for (g in 1..groups) {
+        if (effectiveGroups > 0) {
+            for (g in 1..effectiveGroups) {
                 delay(420L)
                 visibleGroupsCount = g
             }
         }
-        onVisualExplored()
+        val pair = effectiveGroups to effectiveItems
+        if (exploredPairs.add(pair)) {
+            onVisualExplored()
+        }
     }
 
     Box(
@@ -194,18 +202,17 @@ fun LearnScreen(
                 1 -> {
                     item {
                         InteractiveMultiplicationGrid(
-                            rows = groups.coerceIn(1, 12),
-                            cols = itemsPerGroup.coerceIn(1, 12),
+                            rows = effectiveGroups,
+                            cols = effectiveItems,
                             onSelect = { r, c ->
-                                groups = r
-                                itemsPerGroup = c
-                                animationRunId += 1
+                                if (groups != r || itemsPerGroup != c) {
+                                    groups = r
+                                    itemsPerGroup = c
+                                }
                             },
                             onSwap = {
-                                val r = groups.coerceIn(1, 12)
-                                val c = itemsPerGroup.coerceIn(1, 12)
-                                groups = c
-                                itemsPerGroup = r
+                                groups = effectiveItems
+                                itemsPerGroup = effectiveGroups
                                 animationRunId += 1
                             }
                         )
@@ -213,17 +220,17 @@ fun LearnScreen(
 
                     item {
                         AnimatedRepeatedAdditionView(
-                            groups = groups.coerceIn(1, 12),
-                            itemsPerGroup = itemsPerGroup.coerceIn(1, 12),
-                            activeStep = visibleGroupsCount.coerceAtMost(groups.coerceIn(1, 12))
+                            groups = effectiveGroups,
+                            itemsPerGroup = effectiveItems,
+                            activeStep = visibleGroupsCount.coerceAtMost(effectiveGroups)
                         )
                     }
 
                     item {
                         VisualExplanationCard(
-                            groups = groups.coerceIn(1, 12),
-                            itemsPerGroup = itemsPerGroup.coerceIn(1, 12),
-                            visibleGroupsCount = groups.coerceIn(1, 12)
+                            groups = effectiveGroups,
+                            itemsPerGroup = effectiveItems,
+                            visibleGroupsCount = visibleGroupsCount.coerceAtMost(effectiveGroups)
                         )
                     }
                 }
@@ -654,9 +661,9 @@ private fun MathRulesInteractiveSection() {
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceEvenly
                 ) {
-                    SmallRuleStepper("a", ruleA, BrandBlue) { ruleA = it.coerceIn(1, 15) }
-                    SmallRuleStepper("b", ruleB, BrandGreen) { ruleB = it.coerceIn(1, 10) }
-                    SmallRuleStepper("c", ruleC, BrandOrange) { ruleC = it.coerceIn(1, 10) }
+                    SmallRuleStepper("a", ruleA, 1, 15, BrandBlue) { ruleA = it.coerceIn(1, 15) }
+                    SmallRuleStepper("b", ruleB, 1, 10, BrandGreen) { ruleB = it.coerceIn(1, 10) }
+                    SmallRuleStepper("c", ruleC, 1, 10, BrandOrange) { ruleC = it.coerceIn(1, 10) }
                 }
             }
         }
@@ -751,6 +758,8 @@ private fun MathRulesInteractiveSection() {
 private fun SmallRuleStepper(
     name: String,
     value: Int,
+    minValue: Int,
+    maxValue: Int,
     accent: Color,
     onChange: (Int) -> Unit
 ) {
@@ -763,15 +772,17 @@ private fun SmallRuleStepper(
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             FilledTonalIconButton(
                 onClick = { onChange(value - 1) },
-                modifier = Modifier.size(38.dp)
+                enabled = value > minValue,
+                modifier = Modifier.size(48.dp)
             ) {
-                Icon(Icons.Filled.Remove, contentDescription = "Diminuer $name", modifier = Modifier.size(16.dp))
+                Icon(Icons.Filled.Remove, contentDescription = "Diminuer $name", modifier = Modifier.size(18.dp))
             }
             FilledTonalIconButton(
                 onClick = { onChange(value + 1) },
-                modifier = Modifier.size(38.dp)
+                enabled = value < maxValue,
+                modifier = Modifier.size(48.dp)
             ) {
-                Icon(Icons.Filled.Add, contentDescription = "Augmenter $name", modifier = Modifier.size(16.dp))
+                Icon(Icons.Filled.Add, contentDescription = "Augmenter $name", modifier = Modifier.size(18.dp))
             }
         }
     }

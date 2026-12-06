@@ -1,7 +1,6 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -542,7 +541,7 @@ private fun SessionHistoryRow(
                     )
                 }
                 Text(
-                    text = "${session.tablesLabel} • ${formatDurationMMSS(session.durationSeconds)}",
+                    text = "${session.tablesLabel} • ${MathEngine.formatDuration(session.durationSeconds)}",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurface
                 )

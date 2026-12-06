@@ -60,7 +60,7 @@ class ProgressRepository(
         val totalQuestions = stats.sumOf { it.totalAttempts }
         val totalCorrect = stats.sumOf { it.correctAnswers }
         val totalWrong = stats.sumOf { it.wrongAnswers }
-        val accuracy = if (totalQuestions == 0) 0 else ((totalCorrect * 100f) / totalQuestions).toInt()
+        val accuracy = MathEngine.calculateAccuracyPercent(totalCorrect, totalQuestions)
 
         val mastered = stats
             .filter { it.totalAttempts >= 5 && it.accuracyPercent >= 85 }
@@ -235,7 +235,7 @@ class ProgressRepository(
         starsEarned: Int,
         bestStreak: Int
     ): Boolean {
-        val accuracy = if (totalQuestions == 0) 0 else ((correctCount * 100f) / totalQuestions).toInt()
+        val accuracy = MathEngine.calculateAccuracyPercent(correctCount, totalQuestions)
         dao.insertSession(
             SessionRecordEntity(
                 mode = mode,

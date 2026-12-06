@@ -2,6 +2,7 @@ package com.example.data.local
 
 import androidx.room.Entity
 import androidx.room.PrimaryKey
+import com.example.domain.MathEngine
 
 @Entity(tableName = "table_stats")
 data class TableStatEntity(
@@ -12,7 +13,7 @@ data class TableStatEntity(
     val lastPracticedAt: Long = System.currentTimeMillis()
 ) {
     val accuracyPercent: Int
-        get() = if (totalAttempts == 0) 0 else ((correctAnswers * 100f) / totalAttempts).toInt()
+        get() = MathEngine.calculateAccuracyPercent(correctAnswers, totalAttempts)
 }
 
 @Entity(tableName = "session_records")
@@ -30,7 +31,7 @@ data class SessionRecordEntity(
     val timestamp: Long = System.currentTimeMillis()
 ) {
     val accuracyPercent: Int
-        get() = if (totalQuestions == 0) 0 else ((correctCount * 100f) / totalQuestions).toInt()
+        get() = MathEngine.calculateAccuracyPercent(correctCount, totalQuestions)
 }
 
 @Entity(tableName = "best_scores")

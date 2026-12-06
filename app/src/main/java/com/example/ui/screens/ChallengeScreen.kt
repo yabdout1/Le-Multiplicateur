@@ -59,6 +59,7 @@ import androidx.compose.ui.unit.sp
 import com.example.data.local.BestScoreEntity
 import com.example.domain.MathEngine
 import com.example.domain.MultiplicationQuestion
+import com.example.ui.components.MultipleChoiceOptionsGrid
 import com.example.ui.components.NumericKeypad
 import com.example.ui.components.RepeatQuestionBar
 import com.example.ui.components.SectionBannerTitle
@@ -360,7 +361,7 @@ fun ChallengeScreen(
                                     ) {
                                         Icon(Icons.Filled.Timer, contentDescription = "Temps restant", tint = timerColor)
                                         Text(
-                                            text = formatDurationMMSS(remainingSeconds),
+                                            text = MathEngine.formatDuration(remainingSeconds),
                                             style = MaterialTheme.typography.titleLarge,
                                             color = timerColor,
                                             fontWeight = FontWeight.Bold
@@ -437,7 +438,7 @@ fun ChallengeScreen(
                                         verticalArrangement = Arrangement.spacedBy(10.dp)
                                     ) {
                                         Text(
-                                            text = "${question.a} × ${question.b} = ?",
+                                            text = "${MathEngine.formatFrenchNumber(question.a)} × ${MathEngine.formatFrenchNumber(question.b)} = ?",
                                             style = MaterialTheme.typography.displayMedium.copy(fontSize = 42.sp),
                                             color = MaterialTheme.colorScheme.onSurface,
                                             textAlign = TextAlign.Center
@@ -473,36 +474,14 @@ fun ChallengeScreen(
 
                         item {
                             if (!useKeypad) {
-                                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    q.options.chunked(2).forEach { row ->
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                        ) {
-                                            row.forEach { option ->
-                                                Button(
-                                                    onClick = { submitAnswer(option) },
-                                                    shape = RoundedCornerShape(18.dp),
-                                                    colors = ButtonDefaults.buttonColors(
-                                                        containerColor = MaterialTheme.colorScheme.surface,
-                                                        contentColor = MaterialTheme.colorScheme.onSurface
-                                                    ),
-                                                    border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline),
-                                                    modifier = Modifier
-                                                        .weight(1f)
-                                                        .height(64.dp)
-                                                        .testTag("challenge_option_$option")
-                                                ) {
-                                                    Text(
-                                                        text = MathEngine.formatFrenchNumber(option),
-                                                        style = MaterialTheme.typography.headlineSmall,
-                                                        fontWeight = FontWeight.Bold
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
+                                MultipleChoiceOptionsGrid(
+                                    options = q.options,
+                                    correctAnswer = q.answer,
+                                    selectedAnswer = null,
+                                    onSelect = { submitAnswer(it) },
+                                    testTagPrefix = "challenge_option",
+                                    buttonHeight = 64.dp
+                                )
                             } else {
                                 NumericKeypad(
                                     onDigit = { if (typedAnswer.length < 5) typedAnswer += it },
@@ -529,14 +508,9 @@ fun ChallengeScreen(
 
                 ChallengePhase.FINISHED -> {
                     val totalAttempts = correctCount + wrongCount
-                    val accuracy = if (totalAttempts == 0) 0 else (correctCount * 100) / totalAttempts
+                    val accuracy = MathEngine.calculateAccuracyPercent(correctCount, totalAttempts)
                     val bestSaved = bestScoreByKey[selectedDuration.categoryKey]?.bestScore ?: correctCount
-                    val stars = when {
-                        correctCount >= 20 -> 3
-                        correctCount >= 10 -> 2
-                        correctCount >= 5 -> 1
-                        else -> 0
-                    }
+                    val stars = MathEngine.calculateStarsForChallenge(correctCount)
 
                     item {
                         Card(

@@ -7,6 +7,8 @@ import android.media.AudioTrack
 import android.speech.tts.TextToSpeech
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.Locale
 import kotlin.math.PI
@@ -17,12 +19,17 @@ class SoundFeedbackManager(context: Context) {
     private var tts: TextToSpeech? = null
     @Volatile
     private var ttsReady: Boolean = false
+    @Volatile
+    private var activeSoundJob: Job? = null
 
     init {
         runCatching {
             tts = TextToSpeech(context.applicationContext) { status ->
                 if (status == TextToSpeech.SUCCESS) {
-                    val result = tts?.setLanguage(Locale.FRANCE)
+                    var result = tts?.setLanguage(Locale.FRANCE)
+                    if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) {
+                        result = tts?.setLanguage(Locale.FRENCH)
+                    }
                     ttsReady = result != TextToSpeech.LANG_MISSING_DATA &&
                         result != TextToSpeech.LANG_NOT_SUPPORTED
                     tts?.setSpeechRate(0.95f)
@@ -33,13 +40,13 @@ class SoundFeedbackManager(context: Context) {
 
     fun playCorrect(enabled: Boolean, scope: CoroutineScope) {
         if (!enabled) return
-        // Crisp short ascending 2-note chime (C6 -> E6)
+        // Crisp short ascending 2-note chime (D5 -> A5)
         playNotesAsync(scope, listOf(587.33 to 75, 880.0 to 120), volume = 0.28)
     }
 
     fun playWrong(enabled: Boolean, scope: CoroutineScope) {
         if (!enabled) return
-        // Soft, non-harsh descending 2-note tone (G4 -> D4)
+        // Soft, non-harsh descending 2-note tone (F4 -> C4)
         playNotesAsync(scope, listOf(349.23 to 95, 261.63 to 150), volume = 0.24)
     }
 
@@ -70,11 +77,13 @@ class SoundFeedbackManager(context: Context) {
         notes: List<Pair<Double, Int>>,
         volume: Double
     ) {
-        scope.launch(Dispatchers.IO) {
-            runCatching {
+        activeSoundJob?.cancel()
+        activeSoundJob = scope.launch(Dispatchers.IO) {
+            var track: AudioTrack? = null
+            try {
                 val sampleRate = 22050
                 val totalSamples = notes.sumOf { (_, ms) -> (sampleRate * ms) / 1000 }
-                if (totalSamples <= 0) return@runCatching
+                if (totalSamples <= 0) return@launch
                 val buffer = ShortArray(totalSamples)
                 var cursor = 0
 
@@ -99,7 +108,7 @@ class SoundFeedbackManager(context: Context) {
                     }
                 }
 
-                val track = AudioTrack.Builder()
+                track = AudioTrack.Builder()
                     .setAudioAttributes(
                         AudioAttributes.Builder()
                             .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
@@ -120,14 +129,23 @@ class SoundFeedbackManager(context: Context) {
                 track.write(buffer, 0, buffer.size)
                 track.play()
                 val totalMs = notes.sumOf { it.second }.toLong()
-                kotlinx.coroutines.delay(totalMs + 60L)
-                track.stop()
-                track.release()
+                delay(totalMs + 60L)
+            } catch (_: Throwable) {
+                // Ignore audio hardware failures or cancellation
+            } finally {
+                runCatching {
+                    if (track?.playState == AudioTrack.PLAYSTATE_PLAYING) {
+                        track.stop()
+                    }
+                    track?.release()
+                }
             }
         }
     }
 
     fun release() {
+        activeSoundJob?.cancel()
+        activeSoundJob = null
         runCatching {
             tts?.stop()
             tts?.shutdown()
