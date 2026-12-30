@@ -65,7 +65,11 @@ class GeminiCoachService {
                 ainsi que les règles clés (commutativité, multiplication par 0 et 1, associativité, distributivité, ×10/×100/×1 000).
                 Réponds toujours en français clair, bienveillant, concis et adapté aux jeunes apprenants.
                 Vérifie rigoureusement chaque calcul mathématique avant de répondre.
-                Utilise le symbole × pour la multiplication et propose des astuces visuelles ou mnémotechniques simples.
+                Utilise directement le symbole × pour la multiplication, + pour l'addition et = pour l'égalité.
+                N'utilise jamais de syntaxe LaTeX (aucun $, aucun \times, aucun \cdot, aucun \( \)).
+                Pour les listes à puces, utilise le caractère • plutôt que *.
+                Tu peux utiliser le gras Markdown uniquement avec modération pour les mots-clés.
+                Propose des astuces visuelles ou mnémotechniques simples.
                 """.trimIndent()
             )
         }
@@ -81,7 +85,7 @@ class GeminiCoachService {
                 "factorA" to Schema.integer(description = "Premier facteur entier de la multiplication"),
                 "factorB" to Schema.integer(description = "Second facteur entier de la multiplication"),
                 "hint" to Schema.string(description = "Indice court pour guider l'élève sans donner directement la réponse"),
-                "explanation" to Schema.string(description = "Explication étape par étape exacte du calcul factorA × factorB")
+                "explanation" to Schema.string(description = "Explication étape par étape exacte du calcul factorA × factorB. Utilise directement ×, + et = sans LaTeX ni astérisques (*).")
             )
         )
     }
@@ -223,13 +227,27 @@ class GeminiCoachService {
             throw IllegalStateException("Le modèle a renvoyé une réponse JSON vide.")
         }
 
-        val json = JSONObject(rawJson)
-        val title = json.getString("title").trim()
-        val story = json.getString("story").trim()
-        val factorA = json.getInt("factorA").coerceIn(1, 20)
-        val factorB = json.getInt("factorB").coerceIn(1, 20)
-        val hint = json.getString("hint").trim()
-        val explanation = json.getString("explanation").trim()
+        val json = try {
+            JSONObject(rawJson)
+        } catch (e: Exception) {
+            throw IllegalStateException("La réponse du Coach IA était incomplète. Réessaie.", e)
+        }
+
+        val title = json.optString("title").trim()
+        val story = json.optString("story").trim()
+        val rawA = json.optInt("factorA", -1)
+        val rawB = json.optInt("factorB", -1)
+        val hint = json.optString("hint").trim()
+        val explanation = json.optString("explanation").trim()
+
+        if (title.isBlank() || story.isBlank() || rawA <= 0 || rawB <= 0) {
+            throw IllegalStateException("Le problème généré est incomplet. Essaie d'en générer un nouveau.")
+        }
+
+        val factorA = rawA.coerceIn(1, 20)
+        val factorB = rawB.coerceIn(1, 20)
+        val safeHint = hint.ifBlank { "Essaie de multiplier $factorA par $factorB." }
+        val safeExplanation = explanation.ifBlank { MathEngine.buildErrorExplanation(factorA, factorB).repeatedAddition }
 
         // Generate answer choices deterministically so options and exact answer are guaranteed accurate
         val options = MathEngine.generateOptions(factorA, factorB)
@@ -240,8 +258,8 @@ class GeminiCoachService {
             factorA = factorA,
             factorB = factorB,
             options = options,
-            hint = hint,
-            explanation = explanation
+            hint = safeHint,
+            explanation = safeExplanation
         )
     }
 

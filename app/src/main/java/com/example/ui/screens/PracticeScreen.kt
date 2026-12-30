@@ -198,7 +198,7 @@ fun PracticeScreen(
             feedback = PracticeFeedback(
                 isCorrect = false,
                 chosenAnswer = answerValue,
-                message = "Ce n'est pas $answerValue. Regarde comment trouver la bonne réponse :",
+                message = "Ce n'est pas ${MathEngine.formatFrenchNumber(answerValue)}. Regarde comment trouver la bonne réponse :",
                 explanation = MathEngine.buildErrorExplanation(q.a, q.b)
             )
         }

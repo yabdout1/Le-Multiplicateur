@@ -364,7 +364,7 @@ private fun NumberStepper(
                 onClick = onDecrement,
                 enabled = value > 0,
                 modifier = Modifier
-                    .size(44.dp)
+                    .size(48.dp)
                     .testTag("${tagPrefix}_minus")
             ) {
                 Icon(Icons.Filled.Remove, contentDescription = "Diminuer $label")
@@ -389,7 +389,7 @@ private fun NumberStepper(
                 onClick = onIncrement,
                 enabled = value < 12,
                 modifier = Modifier
-                    .size(44.dp)
+                    .size(48.dp)
                     .testTag("${tagPrefix}_plus")
             ) {
                 Icon(Icons.Filled.Add, contentDescription = "Augmenter $label")

@@ -255,12 +255,12 @@ object MathEngine {
     fun buildVisualAdditionText(groups: Int, itemsPerGroup: Int): String {
         val result = groups * itemsPerGroup
         return when {
-            groups == 0 -> "0 × $itemsPerGroup = 0 (aucun groupe)"
+            groups == 0 -> "0 × ${formatFrenchNumber(itemsPerGroup)} = 0 (aucun groupe)"
             itemsPerGroup == 0 -> "$groups × 0 = 0 ($groups groupes vides)"
-            groups == 1 -> "1 × $itemsPerGroup = $itemsPerGroup"
+            groups == 1 -> "1 × ${formatFrenchNumber(itemsPerGroup)} = ${formatFrenchNumber(result)}"
             else -> {
                 val sumExpr = List(groups) { formatFrenchNumber(itemsPerGroup) }.joinToString(" + ")
-                "$groups × $itemsPerGroup = $sumExpr = ${formatFrenchNumber(result)}"
+                "$groups × ${formatFrenchNumber(itemsPerGroup)} = $sumExpr = ${formatFrenchNumber(result)}"
             }
         }
     }
@@ -466,6 +466,6 @@ object MathEngine {
             "Bien joué !",
             "Parfait !",
             "Excellent calcul !"
-        )[streak % 4]
+        )[streak.coerceAtLeast(0) % 4]
     }
 }

@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -68,6 +69,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.data.ProgressSummary
 import com.example.domain.MathEngine
+import com.example.ui.components.FormattedAiText
 import com.example.ui.components.MultipleChoiceOptionsGrid
 import com.example.ui.components.SectionBannerTitle
 import com.example.ui.theme.BrandBlue
@@ -93,7 +95,9 @@ fun AiCoachScreen(
     val problemState by coachViewModel.problemState.collectAsStateWithLifecycle()
 
     Box(
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier
+            .fillMaxSize()
+            .imePadding(),
         contentAlignment = Alignment.TopCenter
     ) {
         Column(
@@ -135,6 +139,7 @@ fun AiCoachScreen(
                     chatState = chatState,
                     progress = progress,
                     onSendMessage = { coachViewModel.sendMessage(it, progress) },
+                    onRetry = { coachViewModel.retryLastMessage(progress) },
                     onClearChat = { coachViewModel.clearChat() },
                     modifier = Modifier.weight(1f)
                 )
@@ -163,6 +168,7 @@ private fun CoachChatTab(
     chatState: CoachChatUiState,
     progress: ProgressSummary,
     onSendMessage: (String) -> Unit,
+    onRetry: () -> Unit,
     onClearChat: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -214,7 +220,7 @@ private fun CoachChatTab(
                 .weight(1f)
                 .fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(10.dp),
-            contentPadding = PaddingValues(vertical = 4.dp)
+            contentPadding = PaddingValues(top = 8.dp, bottom = 6.dp)
         ) {
             if (messages.isEmpty() && chatState is CoachChatUiState.Idle) {
                 item {
@@ -300,12 +306,7 @@ private fun CoachChatTab(
                     item {
                         AiErrorCard(
                             message = chatState.message,
-                            onRetry = {
-                                val lastUser = messages.lastOrNull { it.isUser }?.text
-                                if (!lastUser.isNullOrBlank()) {
-                                    onSendMessage(lastUser)
-                                }
-                            }
+                            onRetry = onRetry
                         )
                     }
                 }
@@ -382,12 +383,21 @@ private fun ChatBubble(
             border = if (isUser) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
             modifier = Modifier.widthIn(max = 560.dp)
         ) {
-            Text(
-                text = text,
-                style = MaterialTheme.typography.bodyMedium,
-                color = if (isUser) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
-            )
+            if (isUser) {
+                Text(
+                    text = text,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onPrimary,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+                )
+            } else {
+                FormattedAiText(
+                    text = text,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+                )
+            }
         }
     }
 }
@@ -536,7 +546,7 @@ private fun WordProblemsTab(
                                 }
                             }
 
-                            Text(
+                            FormattedAiText(
                                 text = problem.story,
                                 style = MaterialTheme.typography.bodyLarge,
                                 color = MaterialTheme.colorScheme.onSurface
@@ -547,7 +557,7 @@ private fun WordProblemsTab(
                                     shape = RoundedCornerShape(14.dp),
                                     color = MaterialTheme.colorScheme.tertiaryContainer
                                 ) {
-                                    Text(
+                                    FormattedAiText(
                                         text = "Indice : ${problem.hint}",
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = MaterialTheme.colorScheme.onTertiaryContainer,
@@ -599,7 +609,7 @@ private fun WordProblemsTab(
                                                 fontWeight = FontWeight.Bold
                                             )
                                         }
-                                        Text(
+                                        FormattedAiText(
                                             text = problem.explanation,
                                             style = MaterialTheme.typography.bodyMedium
                                         )

@@ -20,9 +20,11 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -38,6 +40,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -179,7 +182,7 @@ fun AnimatedRepeatedAdditionView(
                                 )
                             }
                             Text(
-                                text = if (isLit) "→ $cumulative" else " ",
+                                text = if (isLit) "→ ${MathEngine.formatFrenchNumber(cumulative)}" else " ",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = if (isCurrent) BrandOrange else MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -260,6 +263,7 @@ fun AutoAnimatedErrorAddition(
                     shape = RoundedCornerShape(10.dp),
                     color = MaterialTheme.colorScheme.surfaceVariant,
                     modifier = Modifier
+                        .minimumInteractiveComponentSize()
                         .clip(RoundedCornerShape(10.dp))
                         .clickable { runKey += 1 }
                 ) {
@@ -341,11 +345,11 @@ fun InteractiveMultiplicationGrid(
                 }
             }
 
-            // Column headers (1..12)
+            // Column headers (1..12) aligned exactly over the square grid
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 24.dp),
+                    .padding(start = 26.dp),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 for (c in 1..gridSize) {
@@ -360,14 +364,9 @@ fun InteractiveMultiplicationGrid(
                 }
             }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                // Row headers (1..12)
-                BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-                    val boardSize = (maxWidth - 26.dp).coerceAtLeast(200.dp)
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                val boardSize = (maxWidth - 26.dp).coerceAtLeast(200.dp)
+                Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(
                             modifier = Modifier
                                 .width(24.dp)
@@ -459,7 +458,6 @@ fun InteractiveMultiplicationGrid(
                                 cornerRadius = CornerRadius(14.dp.toPx(), 14.dp.toPx()),
                                 style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.dp.toPx())
                             )
-                        }
                     }
                 }
             }
@@ -539,6 +537,7 @@ fun TableProgressionBarChart(
                     shape = RoundedCornerShape(12.dp),
                     color = MaterialTheme.colorScheme.primaryContainer,
                     modifier = Modifier
+                        .minimumInteractiveComponentSize()
                         .clip(RoundedCornerShape(12.dp))
                         .clickable {
                             showUpTo20 = !showUpTo20
@@ -614,7 +613,7 @@ fun TableProgressionBarChart(
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth(if (isSelected) 0.96f else 0.78f)
-                                        .height((118f * barFraction).dp)
+                                        .fillMaxHeight(barFraction)
                                         .clip(RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp))
                                         .background(barColor)
                                 )
@@ -710,7 +709,7 @@ fun RepeatQuestionBar(
             shape = RoundedCornerShape(50),
             color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f),
             modifier = Modifier
-                .height(44.dp)
+                .heightIn(min = 48.dp)
                 .testTag("btn_repeat_question")
         ) {
             Row(

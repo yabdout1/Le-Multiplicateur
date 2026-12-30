@@ -14,6 +14,8 @@ import com.example.domain.LevelInfo
 import com.example.domain.MathEngine
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 data class ProgressSummary(
     val totalQuestions: Int = 0,
@@ -38,21 +40,26 @@ class ProgressRepository(
     private val dao: MultiplierDao,
     private val settingsStore: SettingsDataStore
 ) {
+    private val writeMutex = Mutex()
+
     val settingsFlow: Flow<UserSettings> = settingsStore.settingsFlow
 
     val progressSummaryFlow: Flow<ProgressSummary> = combine(
         dao.observeTableStats(),
-        dao.observeRecentSessions(),
+        combine(dao.observeRecentSessions(), dao.observeHasPerfectQuiz()) { sessions, hasPerfect ->
+            sessions to hasPerfect
+        },
         dao.observeBestScores(),
         dao.observeMissedFacts(),
         settingsStore.motivationFlow
-    ) { stats, sessions, bestScores, missedFacts, counters ->
-        buildSummary(stats, sessions, bestScores, missedFacts, counters)
+    ) { stats, (sessions, hasPerfectQuiz), bestScores, missedFacts, counters ->
+        buildSummary(stats, sessions, hasPerfectQuiz, bestScores, missedFacts, counters)
     }
 
     private fun buildSummary(
         stats: List<TableStatEntity>,
         sessions: List<SessionRecordEntity>,
+        hasPerfectQuiz: Boolean,
         bestScores: List<BestScoreEntity>,
         missedFacts: List<MissedFactEntity>,
         counters: MotivationCounters
@@ -74,7 +81,6 @@ class ProgressRepository(
             .filter { it.priorityWeight > 0 }
             .sortedWith(compareByDescending<MissedFactEntity> { it.priorityWeight }.thenByDescending { it.lastMissedAt })
 
-        val hasPerfectQuiz = sessions.any { it.mode == "QUIZ" && it.totalQuestions >= 10 && it.wrongCount == 0 }
         val bestChallenge = bestScores.filter { it.categoryKey.startsWith("challenge_") }.maxOfOrNull { it.bestScore } ?: 0
 
         val badges = listOf(
@@ -163,7 +169,7 @@ class ProgressRepository(
         factorB: Int,
         isCorrect: Boolean,
         currentStreak: Int
-    ) {
+    ) = writeMutex.withLock {
         val safeTable = (if (factorA in 0..20) factorA else factorB).coerceIn(0, 20)
         val existing = dao.getTableStat(safeTable)
         val updated = if (existing == null) {
@@ -234,7 +240,7 @@ class ProgressRepository(
         bonusPoints: Int,
         starsEarned: Int,
         bestStreak: Int
-    ): Boolean {
+    ): Boolean = writeMutex.withLock {
         val accuracy = MathEngine.calculateAccuracyPercent(correctCount, totalQuestions)
         dao.insertSession(
             SessionRecordEntity(
@@ -280,7 +286,7 @@ class ProgressRepository(
     suspend fun setDefaultQuestionCount(count: Int) = settingsStore.setDefaultQuestionCount(count)
     suspend fun setThemeMode(mode: AppThemeMode) = settingsStore.setThemeMode(mode)
 
-    suspend fun resetAllProgress() {
+    suspend fun resetAllProgress() = writeMutex.withLock {
         dao.clearTableStats()
         dao.clearSessions()
         dao.clearBestScores()

@@ -63,8 +63,20 @@ class AiCoachViewModel : ViewModel() {
         if (_chatState.value is CoachChatUiState.Loading || _chatState.value is CoachChatUiState.Streaming) {
             return
         }
-
         _messages.update { it + CoachChatMessage(nextMessageId++, isUser = true, text = text) }
+        dispatchChatRequest(text, progress)
+    }
+
+    fun retryLastMessage(progress: ProgressSummary) {
+        if (_chatState.value is CoachChatUiState.Loading || _chatState.value is CoachChatUiState.Streaming) {
+            return
+        }
+        val lastUserText = _messages.value.lastOrNull { it.isUser }?.text?.trim().orEmpty()
+        if (lastUserText.isEmpty()) return
+        dispatchChatRequest(lastUserText, progress)
+    }
+
+    private fun dispatchChatRequest(text: String, progress: ProgressSummary) {
         _chatState.value = CoachChatUiState.Loading
 
         val progressContext = GeminiCoachService.buildProgressSummaryContext(progress)

@@ -158,15 +158,17 @@ fun ChallengeScreen(
             }
             if (phase == ChallengePhase.RUNNING && remainingSeconds <= 0) {
                 phase = ChallengePhase.FINISHED
-                onChallengeCompleted(
-                    selectedDuration.categoryKey,
-                    "Défi ${selectedDuration.label}",
-                    selectedDuration.seconds,
-                    correctCount,
-                    wrongCount,
-                    rangeLabel,
-                    bestStreak
-                ) { record -> isNewRecord = record }
+                if (correctCount + wrongCount > 0) {
+                    onChallengeCompleted(
+                        selectedDuration.categoryKey,
+                        "Défi ${selectedDuration.label}",
+                        selectedDuration.seconds,
+                        correctCount,
+                        wrongCount,
+                        rangeLabel,
+                        bestStreak
+                    ) { record -> isNewRecord = record }
+                }
             }
         }
     }

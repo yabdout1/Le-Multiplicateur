@@ -16,6 +16,7 @@ import kotlin.math.sin
 
 class SoundFeedbackManager(context: Context) {
 
+    @Volatile
     private var tts: TextToSpeech? = null
     @Volatile
     private var ttsReady: Boolean = false
@@ -24,17 +25,20 @@ class SoundFeedbackManager(context: Context) {
 
     init {
         runCatching {
-            tts = TextToSpeech(context.applicationContext) { status ->
+            lateinit var instance: TextToSpeech
+            instance = TextToSpeech(context.applicationContext) { status ->
                 if (status == TextToSpeech.SUCCESS) {
-                    var result = tts?.setLanguage(Locale.FRANCE)
+                    val engine = tts ?: instance
+                    var result = engine.setLanguage(Locale.FRANCE)
                     if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) {
-                        result = tts?.setLanguage(Locale.FRENCH)
+                        result = engine.setLanguage(Locale.FRENCH)
                     }
                     ttsReady = result != TextToSpeech.LANG_MISSING_DATA &&
                         result != TextToSpeech.LANG_NOT_SUPPORTED
-                    tts?.setSpeechRate(0.95f)
+                    engine.setSpeechRate(0.95f)
                 }
             }
+            tts = instance
         }
     }
 
@@ -126,6 +130,9 @@ class SoundFeedbackManager(context: Context) {
                     .setTransferMode(AudioTrack.MODE_STATIC)
                     .build()
 
+                if (track.state != AudioTrack.STATE_INITIALIZED) {
+                    return@launch
+                }
                 track.write(buffer, 0, buffer.size)
                 track.play()
                 val totalMs = notes.sumOf { it.second }.toLong()

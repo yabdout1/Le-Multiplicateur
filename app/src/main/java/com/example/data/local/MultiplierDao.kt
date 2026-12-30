@@ -21,6 +21,9 @@ interface MultiplierDao {
     @Query("SELECT * FROM session_records ORDER BY timestamp DESC LIMIT 50")
     fun observeRecentSessions(): Flow<List<SessionRecordEntity>>
 
+    @Query("SELECT EXISTS(SELECT 1 FROM session_records WHERE mode = 'QUIZ' AND totalQuestions >= 10 AND wrongCount = 0)")
+    fun observeHasPerfectQuiz(): Flow<Boolean>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertSession(session: SessionRecordEntity)
 

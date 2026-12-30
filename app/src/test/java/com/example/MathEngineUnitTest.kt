@@ -117,5 +117,9 @@ class MathEngineUnitTest {
         assertEquals("00:00", MathEngine.formatDuration(-5))
         assertEquals("00:45", MathEngine.formatDuration(45))
         assertEquals("02:05", MathEngine.formatDuration(125))
+
+        assertEquals("1 × 1\u00A0000 = 1\u00A0000", MathEngine.buildVisualAdditionText(1, 1000))
+        assertEquals("0 × 1\u00A0000 = 0 (aucun groupe)", MathEngine.buildVisualAdditionText(0, 1000))
+        assertTrue(MathEngine.instantCorrectPraise(-3).isNotBlank())
     }
 }

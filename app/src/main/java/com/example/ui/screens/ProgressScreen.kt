@@ -111,7 +111,7 @@ fun ProgressScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column {
+                            Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                                 Text(
                                     text = "Niveau ${progress.level.levelNumber} • ${progress.level.title}",
                                     style = MaterialTheme.typography.titleLarge,
@@ -406,7 +406,7 @@ fun ProgressScreen(
                                             color = MaterialTheme.colorScheme.onSurface
                                         )
                                         Text(
-                                            text = "${best.bestScore} pts (${best.bestAccuracy} %)",
+                                            text = "${best.bestScore} rép. (${best.bestAccuracy} %)",
                                             style = MaterialTheme.typography.titleSmall,
                                             color = MaterialTheme.colorScheme.primary,
                                             fontWeight = FontWeight.Bold
