@@ -18,6 +18,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.GridView
@@ -67,6 +68,7 @@ import androidx.navigation.compose.rememberNavController
 import com.example.data.ProgressSummary
 import com.example.domain.MathEngine
 import com.example.ui.components.ConfettiOverlay
+import com.example.ui.screens.AiCoachScreen
 import com.example.ui.screens.ChallengeScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.LearnScreen
@@ -94,6 +96,7 @@ enum class AppDestination(
     DEFI("defi", "Défi", Icons.Filled.Timer, false),
     QUIZ("quiz", "Quiz", Icons.Filled.Quiz, false),
     PROGRES("progres", "Progrès", Icons.Filled.BarChart, true),
+    COACH_IA("coach_ia", "Coach IA", Icons.Filled.AutoAwesome, false),
     PARAMETRES("parametres", "Paramètres", Icons.Filled.Settings, false)
 }
 
@@ -542,6 +545,19 @@ private fun AppNavHost(
                     onNavigate(AppDestination.ENTRAINER.route)
                 },
                 onStartSmartReview = onStartSmartReview
+            )
+        }
+
+        composable(AppDestination.COACH_IA.route) {
+            AiCoachScreen(
+                progress = progress,
+                onAnswerRecorded = { factorA, factorB, isCorrect ->
+                    viewModel.recordAnswer(factorA, factorB, isCorrect, if (isCorrect) 1 else 0)
+                },
+                onVisualizePair = { a, b ->
+                    viewModel.setVisualPair(a, b)
+                    onNavigate(AppDestination.APPRENDRE.route)
+                }
             )
         }
 
